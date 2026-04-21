@@ -2,6 +2,7 @@
 *.png
 flower_photos/
 Data/
+data/
 
 # Ignore PyTorch models
 *.pth
@@ -11,6 +12,7 @@ Data/
 
 # Ignore Pytorch cache folders
 pycache/
+.ipynb_checkpoints/
 
 
 # virtualenv

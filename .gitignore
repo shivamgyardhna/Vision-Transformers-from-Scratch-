@@ -1,0 +1,19 @@
+# Ignore PNG images
+*.png
+flower_photos/
+Data/
+
+# Ignore PyTorch models
+*.pth
+*.keras
+*.h5
+*.pt
+
+# Ignore Pytorch cache folders
+pycache/
+
+
+# virtualenv
+.venv
+venv/
+ENV/

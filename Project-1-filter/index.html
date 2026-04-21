@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Image Kernel Playground</title>
+  <style>
+    body { font-family: sans-serif; padding: 24px; max-width: 1100px; margin: 0 auto; }
+    h2 { margin-bottom: 4px; }
+    p { color: #555; margin-bottom: 20px; }
+    .controls { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start; margin-top: 20px; }
+    .kernel-grid { display: grid; grid-template-columns: repeat(3, 70px); gap: 4px; margin-top: 8px; }
+    .kernel-grid input {
+      width: 70px; height: 50px; text-align: center;
+      font-size: 14px; border: 1px solid #ccc; border-radius: 4px;
+    }
+    .images { display: flex; gap: 24px; flex-wrap: wrap; }
+    .images div { display: flex; flex-direction: column; gap: 6px; }
+    .images img { border: 1px solid #ccc; max-width: 450px; }
+    label { font-weight: 600; margin-right: 8px; }
+    select, button { font-size: 14px; padding: 4px 8px; }
+    button { cursor: pointer; margin-top: 10px; }
+    #status { color: #888; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<h2>Image Kernel Playground</h2>
+<p>Upload an image, choose a filter, and edit the kernel values to see the effect.</p>
+
+<input type="file" accept="image/*" id="fileInput" />
+
+<div class="controls">
+  <!-- Left: kernel controls -->
+  <div>
+    <div style="margin-bottom: 16px;">
+      <label>Filter:</label>
+      <select id="presetSelect"></select>
+    </div>
+
+    <div><strong>Kernel Matrix:</strong></div>
+    <div class="kernel-grid" id="kernelGrid"></div>
+    <button onclick="applyFilter()">Apply Filter</button>
+    <div id="status"></div>
+  </div>
+
+  <!-- Right: images -->
+  <div class="images" id="imageArea" style="display:none;">
+    <div>
+      <strong>Original</strong>
+      <img id="originalImg" />
+    </div>
+    <div>
+      <strong>Filtered (<span id="filterLabel">sharpen</span>)</strong>
+      <img id="filteredImg" />
+    </div>
+  </div>
+</div>
+
+<script>
+  const PRESETS = {
+    identity:      [[0,0,0],[0,1,0],[0,0,0]],
+    sharpen:       [[0,-1,0],[-1,5,-1],[0,-1,0]],
+    blur:          [[1/9,1/9,1/9],[1/9,1/9,1/9],[1/9,1/9,1/9]],
+    "edge detect": [[0,1,0],[1,-4,1],[0,1,0]],
+    emboss:        [[-2,-1,0],[-1,1,1],[0,1,2]],
+    outline:       [[-1,-1,-1],[-1,8,-1],[-1,-1,-1]],
+    "bottom sobel":[[1,2,1],[0,0,0],[-1,-2,-1]],
+    "top sobel":   [[-1,-2,-1],[0,0,0],[1,2,1]],
+    "left sobel":  [[1,0,-1],[2,0,-2],[1,0,-1]],
+    "right sobel": [[-1,0,1],[-2,0,2],[-1,0,1]],
+  };
+
+  let originalBase64 = null;
+  const inputs = [];
+
+  // Build preset dropdown
+  const select = document.getElementById("presetSelect");
+  Object.keys(PRESETS).forEach(name => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name;
+    if (name === "sharpen") opt.selected = true;
+    select.appendChild(opt);
+  });
+
+  // Build kernel grid
+  const grid = document.getElementById("kernelGrid");
+  for (let r = 0; r < 3; r++) {
+    inputs[r] = [];
+    for (let c = 0; c < 3; c++) {
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.step = "0.1";
+      inp.value = PRESETS["sharpen"][r][c];
+      grid.appendChild(inp);
+      inputs[r][c] = inp;
+    }
+  }
+
+  select.addEventListener("change", () => {
+    const k = PRESETS[select.value];
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 3; c++)
+        inputs[r][c].value = parseFloat(k[r][c].toFixed(4));
+    document.getElementById("filterLabel").textContent = select.value;
+    if (originalBase64) applyFilter();
+  });
+
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      originalBase64 = ev.target.result;
+      document.getElementById("originalImg").src = originalBase64;
+      document.getElementById("imageArea").style.display = "flex";
+      applyFilter();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function getKernel() {
+    return inputs.map(row => row.map(inp => parseFloat(inp.value) || 0));
+  }
+
+  async function applyFilter() {
+    if (!originalBase64) return;
+    document.getElementById("status").textContent = "Processing...";
+    try {
+      const res = await fetch("/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: originalBase64, kernel: getKernel() }),
+      });
+      const data = await res.json();
+      document.getElementById("filteredImg").src = data.image;
+      document.getElementById("status").textContent = "";
+    } catch (err) {
+      document.getElementById("status").textContent = "Error: " + err.message;
+    }
+  }
+</script>
+</body>
+</html>
